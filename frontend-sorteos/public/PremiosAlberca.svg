@@ -1,0 +1,58 @@
+<svg
+  viewBox="0 0 500 280"
+  xmlns="http://www.w3.org/2000/svg"
+  width="500"
+  height="280"
+>
+  <defs>
+    <linearGradient id="neonGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#12F1FF" />
+      <stop offset="100%" stop-color="#B7FF3F" />
+    </linearGradient>
+  </defs>
+
+  <path
+    d="M 80 30
+       L 420 25
+       Q 440 25 445 45
+       L 460 140
+       Q 462 155 455 165
+       L 425 235
+       Q 418 248 403 250
+       L 95 255
+       Q 75 256 68 238
+       L 45 145
+       Q 40 125 50 110
+       L 70 45
+       Q 75 32 80 30 Z"
+    fill="#F5F5F5"
+  />
+
+  <text
+    x="250"
+    y="120"
+    font-family="sans-serif"
+    font-size="62"
+    font-weight="900"
+    font-style="italic"
+    letter-spacing="-3"
+    text-anchor="middle"
+    fill="url(#neonGradient)"
+  >
+    PREMIOS
+  </text>
+
+  <text
+    x="250"
+    y="195"
+    font-family="sans-serif"
+    font-size="62"
+    font-weight="900"
+    font-style="italic"
+    letter-spacing="-3"
+    text-anchor="middle"
+    fill="url(#neonGradient)"
+  >
+    ALBERCA
+  </text>
+</svg>

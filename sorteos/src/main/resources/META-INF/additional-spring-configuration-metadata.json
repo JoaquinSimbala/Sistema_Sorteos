@@ -1,0 +1,14 @@
+{
+  "properties": [
+    {
+      "name": "app.seguridad.jwt.secreto",
+      "type": "java.lang.String",
+      "description": "Clave secreta para firmar tokens JWT."
+    },
+    {
+      "name": "app.seguridad.jwt.expiracion-ms",
+      "type": "java.lang.Long",
+      "description": "Tiempo de expiracion del JWT en milisegundos."
+    }
+  ]
+}
