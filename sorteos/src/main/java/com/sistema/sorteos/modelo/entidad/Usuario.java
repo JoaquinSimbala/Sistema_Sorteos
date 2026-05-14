@@ -30,7 +30,7 @@ public class Usuario {
     @Column(nullable = false, length = 120)
     private String nombres;
 
-    @Column(nullable = false, length = 20)
+    @Column(nullable = true, length = 20)
     private String celular;
 
     @Column(nullable = false, length = 255)

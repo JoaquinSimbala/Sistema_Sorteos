@@ -18,9 +18,9 @@ public class ServicioJwt {
         this.propiedadesJwt = propiedadesJwt;
     }
 
-    public String generarToken(Usuario usuario) {
+    public String generarTokenAcceso(Usuario usuario) {
         Date ahora = new Date();
-        Date expiracion = new Date(ahora.getTime() + propiedadesJwt.expiracionMs());
+        Date expiracion = new Date(ahora.getTime() + propiedadesJwt.getExpiracionAccesoMs());
 
         return Jwts.builder()
                 .subject(usuario.getDni())
@@ -44,6 +44,10 @@ public class ServicioJwt {
         }
     }
 
+    public Date obtenerFechaExpiracion(String token) {
+        return obtenerClaims(token).getExpiration();
+    }
+
     private Claims obtenerClaims(String token) {
         return Jwts.parser()
                 .verifyWith(obtenerClave())
@@ -53,6 +57,6 @@ public class ServicioJwt {
     }
 
     private SecretKey obtenerClave() {
-        return Keys.hmacShaKeyFor(propiedadesJwt.secreto().getBytes(StandardCharsets.UTF_8));
+        return Keys.hmacShaKeyFor(propiedadesJwt.getSecreto().getBytes(StandardCharsets.UTF_8));
     }
 }

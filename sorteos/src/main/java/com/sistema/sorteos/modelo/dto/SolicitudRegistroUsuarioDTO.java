@@ -13,7 +13,6 @@ public record SolicitudRegistroUsuarioDTO(
         @Size(max = 120, message = "Los nombres no deben exceder 120 caracteres")
         String nombres,
 
-        @NotBlank(message = "El celular es obligatorio")
         @Size(max = 20, message = "El celular no debe exceder 20 caracteres")
         String celular,
 

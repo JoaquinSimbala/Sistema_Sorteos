@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 public record SolicitudCrearSorteoDTO(
         @NotBlank(message = "El titulo es obligatorio")
@@ -23,8 +24,11 @@ public record SolicitudCrearSorteoDTO(
         @NotBlank(message = "La foto del premio es obligatoria")
         String fotoPremioUrl,
 
-        @NotBlank(message = "El QR del admin es obligatorio")
-        String qrAdminUrl,
+        @NotNull(message = "La hora de realizacion es obligatoria")
+        LocalTime horaRealizacion,
+
+        @NotNull(message = "El QR Yape es obligatorio")
+        Long qrYapeId,
 
         @NotNull(message = "La fecha del sorteo es obligatoria")
         LocalDate fechaSorteo

@@ -1,12 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import axios from 'axios'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import './App.css'
 import type { SorteoResumen } from './modelo/SorteoResumen'
-import { obtenerSorteosPublicos } from './servicios/sorteosServicio'
+import type { DetalleSorteo } from './modelo/DetalleSorteo'
+import { obtenerDetalleSorteo, obtenerSorteosPublicos } from './servicios/sorteosServicio'
+import { cerrarSesion, obtenerPerfilSesion, type PerfilSesion } from './servicios/sesionServicio'
+import DetalleSorteoModal from './componentes/DetalleSorteoModal'
+
+type EstadoCompraNavegacion = {
+  abrirSorteoId?: number
+} | null
 
 function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [usuario, setUsuario] = useState<PerfilSesion | null>(null)
+  const [cargandoSesion, setCargandoSesion] = useState(true)
+  const [menuAbierto, setMenuAbierto] = useState(false)
   const [sorteos, setSorteos] = useState<SorteoResumen[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
+  const [cargandoDetalle, setCargandoDetalle] = useState(false)
+  const [sorteoDetalle, setSorteoDetalle] = useState<DetalleSorteo | null>(null)
+  const sorteoPendienteIdRef = useRef<number | null>(null)
   const sorteoPrincipal = sorteos[0]
   const formatearPrecio = (precio: number) => `S/ ${Number(precio).toFixed(2)}`
   const formatearFecha = (fechaIso: string) =>
@@ -16,7 +33,66 @@ function App() {
       year: 'numeric',
     }).format(new Date(`${fechaIso}T00:00:00`))
 
+  const manejarComprar = useCallback(
+    async (sorteo: SorteoResumen) => {
+      setError('')
+
+      try {
+        const perfil = await obtenerPerfilSesion()
+        setUsuario(perfil)
+      } catch {
+        setUsuario(null)
+        navigate('/acceso', {
+          state: {
+            mensajeCompra: 'Debes iniciar sesion o registrarte para ver el detalle y continuar con la compra.',
+            sorteoId: sorteo.id,
+            tituloSorteo: sorteo.titulo,
+          },
+        })
+        return
+      }
+
+      try {
+        setCargandoDetalle(true)
+        const detalle = await obtenerDetalleSorteo(sorteo.id)
+        setSorteoDetalle(detalle)
+      } catch (errorDetalle) {
+        console.error('Error al cargar detalle del sorteo', errorDetalle)
+        if (axios.isAxiosError(errorDetalle) && [401, 403].includes(errorDetalle.response?.status ?? 0)) {
+          navigate('/acceso', {
+            state: {
+              mensajeCompra: 'Debes iniciar sesion o registrarte para ver el detalle y continuar con la compra.',
+              sorteoId: sorteo.id,
+              tituloSorteo: sorteo.titulo,
+            },
+          })
+          return
+        }
+
+        setError('No se pudo cargar el detalle del sorteo. Intenta nuevamente.')
+      } finally {
+        setCargandoDetalle(false)
+      }
+    },
+    [navigate]
+  )
+
+  const cerrarModalDetalle = () => {
+    setSorteoDetalle(null)
+  }
+
   useEffect(() => {
+    const cargarSesion = async () => {
+      try {
+        const perfil = await obtenerPerfilSesion()
+        setUsuario(perfil)
+      } catch {
+        setUsuario(null)
+      } finally {
+        setCargandoSesion(false)
+      }
+    }
+
     const cargarSorteos = async () => {
       try {
         setCargando(true)
@@ -31,8 +107,44 @@ function App() {
       }
     }
 
+    void cargarSesion()
     void cargarSorteos()
   }, [])
+
+  useEffect(() => {
+    const estadoNavegacion = (location.state as EstadoCompraNavegacion) ?? null
+    if (estadoNavegacion?.abrirSorteoId) {
+      sorteoPendienteIdRef.current = estadoNavegacion.abrirSorteoId
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location.pathname, location.state, navigate])
+
+  useEffect(() => {
+    const sorteoPendienteId = sorteoPendienteIdRef.current
+
+    if (sorteoPendienteId === null || cargandoSesion || cargando) {
+      return
+    }
+
+    const sorteoPendiente = sorteos.find((sorteo) => sorteo.id === sorteoPendienteId)
+
+    if (sorteoPendiente) {
+      sorteoPendienteIdRef.current = null
+      void manejarComprar(sorteoPendiente)
+    }
+  }, [cargandoSesion, cargando, sorteos, manejarComprar])
+
+  const manejarCerrarSesion = async () => {
+    try {
+      await cerrarSesion()
+    } catch (err) {
+      console.error('Error al cerrar sesion', err)
+    } finally {
+      setUsuario(null)
+      setMenuAbierto(false)
+      navigate('/')
+    }
+  }
 
   return (
     <div className="pagina-principal">
@@ -40,9 +152,47 @@ function App() {
         <div className="marca">
           <img className="logo-marca" src="/PremiosAlberca.svg" alt="Premios Alberca" />
         </div>
-        <a className="boton-primario boton-login" href="#">
-          Iniciar sesion
-        </a>
+        {cargandoSesion ? (
+          <span className="estado-sesion">Cargando sesion...</span>
+        ) : !usuario ? (
+          <Link className="boton-primario boton-login" to="/acceso">
+            Iniciar sesion
+          </Link>
+        ) : (
+          <div className="usuario-contenedor">
+            <button
+              type="button"
+              className="boton-usuario"
+              onClick={() => setMenuAbierto((v) => !v)}
+              aria-haspopup="true"
+              aria-expanded={menuAbierto}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 12c2.761 0 5-2.239 5-5s-2.239-5-5-5-5 2.239-5 5 2.239 5 5 5z" fill="#fff" />
+                <path d="M4 20c0-4 4-6 8-6s8 2 8 6v1H4v-1z" fill="#fff" />
+                <path d="M18 6l2 2" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="texto-usuario">{usuario.nombres.split(' ')[0]}</span>
+            </button>
+            {menuAbierto && (
+              <div className="menu-usuario">
+                <Link to="/perfil" className="menu-item" onClick={() => setMenuAbierto(false)}>
+                  Mi perfil
+                </Link>
+                <Link
+                  to={usuario.rol === 'ADMIN' ? '/admin' : '/mis-tickets'}
+                  className="menu-item"
+                  onClick={() => setMenuAbierto(false)}
+                >
+                  {usuario.rol === 'ADMIN' ? 'Panel Admin' : 'Mis tickets'}
+                </Link>
+                <button type="button" className="menu-item" onClick={() => void manejarCerrarSesion()}>
+                  Cerrar sesion
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       <main>
@@ -55,7 +205,7 @@ function App() {
             </h1>
             <p className="descripcion">
               Descubre una experiencia pensada para quienes buscan emoción, variedad y premios memorables en cada
-              sorteo. En Premios Alberca reunimos autos, tecnología, viajes y sorpresas especiales para que siempre
+              sorteo. En Premios Alberca reunimos vehículos, tecnología y sorpresas especiales para que siempre
               encuentres una oportunidad que te encante.
             </p>
             <div className="acciones-hero">
@@ -117,8 +267,13 @@ function App() {
                         <span className="texto-suave">Precio por ticket</span>
                         <strong className="precio">{formatearPrecio(sorteo.precio)}</strong>
                       </div>
-                      <button type="button" className="boton-primario boton-comprar">
-                        Comprar
+                      <button
+                        type="button"
+                        className="boton-primario boton-comprar"
+                        onClick={() => void manejarComprar(sorteo)}
+                        disabled={cargandoSesion || cargandoDetalle}
+                      >
+                        {cargandoDetalle ? 'Cargando...' : 'Comprar'}
                       </button>
                     </div>
                   </div>
@@ -178,6 +333,8 @@ function App() {
           </a>
         </section>
       </main>
+
+      {sorteoDetalle && <DetalleSorteoModal detalle={sorteoDetalle} onCerrar={cerrarModalDetalle} />}
     </div>
   )
 }
