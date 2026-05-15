@@ -6,7 +6,6 @@ import type { SorteoResumen } from './modelo/SorteoResumen'
 import type { DetalleSorteo } from './modelo/DetalleSorteo'
 import { obtenerDetalleSorteo, obtenerSorteosPublicos } from './servicios/sorteosServicio'
 import { cerrarSesion, obtenerPerfilSesion, type PerfilSesion } from './servicios/sesionServicio'
-import DetalleSorteoModal from './componentes/DetalleSorteoModal'
 
 type EstadoCompraNavegacion = {
   abrirSorteoId?: number
@@ -21,8 +20,6 @@ function App() {
   const [sorteos, setSorteos] = useState<SorteoResumen[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [cargandoDetalle, setCargandoDetalle] = useState(false)
-  const [sorteoDetalle, setSorteoDetalle] = useState<DetalleSorteo | null>(null)
   const sorteoPendienteIdRef = useRef<number | null>(null)
   const sorteoPrincipal = sorteos[0]
   const formatearPrecio = (precio: number) => `S/ ${Number(precio).toFixed(2)}`
@@ -40,6 +37,7 @@ function App() {
       try {
         const perfil = await obtenerPerfilSesion()
         setUsuario(perfil)
+        navigate(`/sorteo/${sorteo.id}`)
       } catch {
         setUsuario(null)
         navigate('/acceso', {
@@ -51,35 +49,9 @@ function App() {
         })
         return
       }
-
-      try {
-        setCargandoDetalle(true)
-        const detalle = await obtenerDetalleSorteo(sorteo.id)
-        setSorteoDetalle(detalle)
-      } catch (errorDetalle) {
-        console.error('Error al cargar detalle del sorteo', errorDetalle)
-        if (axios.isAxiosError(errorDetalle) && [401, 403].includes(errorDetalle.response?.status ?? 0)) {
-          navigate('/acceso', {
-            state: {
-              mensajeCompra: 'Debes iniciar sesion o registrarte para ver el detalle y continuar con la compra.',
-              sorteoId: sorteo.id,
-              tituloSorteo: sorteo.titulo,
-            },
-          })
-          return
-        }
-
-        setError('No se pudo cargar el detalle del sorteo. Intenta nuevamente.')
-      } finally {
-        setCargandoDetalle(false)
-      }
     },
     [navigate]
   )
-
-  const cerrarModalDetalle = () => {
-    setSorteoDetalle(null)
-  }
 
   useEffect(() => {
     const cargarSesion = async () => {
@@ -271,9 +243,9 @@ function App() {
                         type="button"
                         className="boton-primario boton-comprar"
                         onClick={() => void manejarComprar(sorteo)}
-                        disabled={cargandoSesion || cargandoDetalle}
+                        disabled={cargandoSesion}
                       >
-                        {cargandoDetalle ? 'Cargando...' : 'Comprar'}
+                        Comprar
                       </button>
                     </div>
                   </div>
@@ -334,7 +306,6 @@ function App() {
         </section>
       </main>
 
-      {sorteoDetalle && <DetalleSorteoModal detalle={sorteoDetalle} onCerrar={cerrarModalDetalle} />}
     </div>
   )
 }
